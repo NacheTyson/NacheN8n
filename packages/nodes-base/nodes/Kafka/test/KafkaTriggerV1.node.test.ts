@@ -10,16 +10,27 @@ import {
 	type KafkaMessage,
 	type RecordBatchEntry,
 } from 'kafkajs';
+import type { INodeTypeBaseDescription } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
 import { testTriggerNode } from '@test/nodes/TriggerHelpers';
 
-import { KafkaTrigger } from '../KafkaTrigger.node';
+import { KafkaTriggerV1 } from '../v1/KafkaTriggerV1.node';
 
 jest.mock('kafkajs');
 jest.mock('@kafkajs/confluent-schema-registry');
 
-describe('KafkaTrigger Node', () => {
+// Base description required by versioned nodes
+const baseDescription: INodeTypeBaseDescription = {
+	displayName: 'Kafka Trigger',
+	name: 'kafkaTrigger',
+	icon: { light: 'file:kafka.svg', dark: 'file:kafka.dark.svg' },
+	group: ['trigger'],
+	description: 'Consume messages from a Kafka topic',
+	defaultVersion: 2,
+};
+
+describe('KafkaTrigger Node (V1)', () => {
 	let mockKafka: jest.Mocked<Kafka>;
 	let mockRegistry: jest.Mocked<SchemaRegistry>;
 	let mockConsumerConnect: jest.Mock;
@@ -81,7 +92,7 @@ describe('KafkaTrigger Node', () => {
 	});
 
 	it('should connect to Kafka and subscribe to topic', async () => {
-		const { close, emit } = await testTriggerNode(KafkaTrigger, {
+		const { close, emit } = await testTriggerNode(new KafkaTriggerV1(baseDescription), {
 			mode: 'trigger',
 			node: {
 				parameters: {
@@ -133,7 +144,7 @@ describe('KafkaTrigger Node', () => {
 	});
 
 	it('should handle authentication when credentials are provided', async () => {
-		await testTriggerNode(KafkaTrigger, {
+		await testTriggerNode(new KafkaTriggerV1(baseDescription), {
 			mode: 'trigger',
 			node: {
 				parameters: {
@@ -168,7 +179,7 @@ describe('KafkaTrigger Node', () => {
 
 	it('should throw an error if authentication is enabled but credentials are missing', async () => {
 		await expect(
-			testTriggerNode(KafkaTrigger, {
+			testTriggerNode(new KafkaTriggerV1(baseDescription), {
 				mode: 'trigger',
 				node: {
 					parameters: {
@@ -187,7 +198,7 @@ describe('KafkaTrigger Node', () => {
 	});
 
 	it('should use schema registry when enabled', async () => {
-		const { emit } = await testTriggerNode(KafkaTrigger, {
+		const { emit } = await testTriggerNode(new KafkaTriggerV1(baseDescription), {
 			mode: 'trigger',
 			node: {
 				parameters: {
@@ -228,7 +239,7 @@ describe('KafkaTrigger Node', () => {
 	});
 
 	it('should parse JSON message when jsonParseMessage is true', async () => {
-		const { emit } = await testTriggerNode(KafkaTrigger, {
+		const { emit } = await testTriggerNode(new KafkaTriggerV1(baseDescription), {
 			mode: 'trigger',
 			node: {
 				parameters: {
@@ -260,7 +271,7 @@ describe('KafkaTrigger Node', () => {
 	});
 
 	it('should include headers when returnHeaders is true', async () => {
-		const { emit } = await testTriggerNode(KafkaTrigger, {
+		const { emit } = await testTriggerNode(new KafkaTriggerV1(baseDescription), {
 			mode: 'trigger',
 			node: {
 				typeVersion: 1,
@@ -310,25 +321,28 @@ describe('KafkaTrigger Node', () => {
 	});
 
 	it('should handle manual trigger mode', async () => {
-		const { emit, manualTriggerFunction } = await testTriggerNode(KafkaTrigger, {
-			mode: 'manual',
-			node: {
-				parameters: {
-					topic: 'test-topic',
-					groupId: 'test-group',
-					useSchemaRegistry: false,
-					options: {
-						parallelProcessing: true,
+		const { emit, manualTriggerFunction } = await testTriggerNode(
+			new KafkaTriggerV1(baseDescription),
+			{
+				mode: 'manual',
+				node: {
+					parameters: {
+						topic: 'test-topic',
+						groupId: 'test-group',
+						useSchemaRegistry: false,
+						options: {
+							parallelProcessing: true,
+						},
 					},
 				},
+				credential: {
+					brokers: 'localhost:9092',
+					clientId: 'n8n-kafka',
+					ssl: false,
+					authentication: false,
+				},
 			},
-			credential: {
-				brokers: 'localhost:9092',
-				clientId: 'n8n-kafka',
-				ssl: false,
-				authentication: false,
-			},
-		});
+		);
 
 		await manualTriggerFunction?.();
 
@@ -344,7 +358,7 @@ describe('KafkaTrigger Node', () => {
 	});
 
 	it('should handle sequential processing when parallelProcessing is false', async () => {
-		const { emit } = await testTriggerNode(KafkaTrigger, {
+		const { emit } = await testTriggerNode(new KafkaTriggerV1(baseDescription), {
 			mode: 'trigger',
 			node: {
 				parameters: {
