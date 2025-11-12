@@ -3,7 +3,7 @@ import type { INodeUi, Optional, Primitives, Schema, SchemaType } from '@/Interf
 import { useWorkflowsStore } from '@/app/stores/workflows.store';
 import { generatePath, getNodeParentExpression } from '@/app/utils/mappingUtils';
 import { isObject } from '@/app/utils/objectUtils';
-import { isObj } from '@/app/utils/typeGuards';
+import { isBinary, isObj } from '@/app/utils/typeGuards';
 import { isPresent, shorten } from '@/app/utils/typesUtils';
 import type { JSONSchema7, JSONSchema7Definition, JSONSchema7TypeName } from 'json-schema';
 import merge from 'lodash/merge';
@@ -56,14 +56,27 @@ export function useDataSchema() {
 						path,
 					};
 				} else if (isObj(input)) {
+					const type = isBinary(input) ? 'binary' : 'object';
 					schema = {
-						type: 'object',
+						type,
 						value: Object.entries(input).map(([k, v]) => ({
 							key: k,
 							...getSchema(v, generatePath(path, [k]), excludeValues, collapseArrays),
 						})),
 						path,
 					};
+					if (type === 'binary') {
+						const { id, fileName, mimeType, fileExtension } = input as {
+							id: string;
+							fileName: string;
+							mimeType: string;
+							fileExtension: string;
+						};
+						const url = useWorkflowsStore().getBinaryUrl(id, 'download', fileName ?? '', mimeType);
+						const name = [fileName, fileExtension].join('.');
+
+						schema.binaryData = { url, name };
+					}
 				}
 				break;
 			case 'function':
@@ -277,6 +290,7 @@ export type RenderItem = {
 	preview?: boolean;
 	locked?: boolean;
 	lockedTooltip?: string;
+	binaryData?: { url: string; name: string };
 };
 
 export type RenderHeader = {
@@ -316,6 +330,7 @@ export type RenderEmpty = {
 export type Renders = RenderHeader | RenderItem | RenderIcon | RenderNotice | RenderEmpty;
 
 const icons = {
+	binary: DATA_TYPE_ICON_MAP.file,
 	object: DATA_TYPE_ICON_MAP.object,
 	array: DATA_TYPE_ICON_MAP.array,
 	['string']: DATA_TYPE_ICON_MAP.string,
@@ -420,6 +435,7 @@ export const useFlattenSchema = () => {
 					nodeName,
 					type: 'item',
 					preview,
+					binaryData: schema.binaryData ? schema.binaryData : undefined,
 				});
 			}
 
@@ -440,7 +456,7 @@ export const useFlattenSchema = () => {
 							depth,
 							prefix: itemPrefix,
 							level: level + 1,
-							preview,
+							preview: preview || schema.type === 'binary',
 							lastSuccessfulPreview,
 							truncateLimit,
 						});
