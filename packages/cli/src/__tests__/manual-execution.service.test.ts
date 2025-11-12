@@ -198,7 +198,7 @@ describe('ManualExecutionService', () => {
 				},
 				startNodes: [{ name: startNodeName }],
 				executionMode: 'manual',
-				destinationNode: destinationNodeName,
+				destinationNode: { nodeName: destinationNodeName, mode: 'inclusive' },
 			});
 
 			const startNode = mock<INode>({ name: startNodeName });
@@ -226,7 +226,7 @@ describe('ManualExecutionService', () => {
 				data.executionMode,
 				expect.objectContaining({
 					startData: {
-						destinationNode: destinationNodeName,
+						destinationNode: data.destinationNode,
 					},
 					resultData: expect.any(Object),
 					executionData: expect.any(Object),
@@ -384,7 +384,7 @@ describe('ManualExecutionService', () => {
 				runData: mockRunData,
 				startNodes: [{ name: 'node1' }],
 				dirtyNodeNames,
-				destinationNode: destinationNodeName,
+				destinationNode: { nodeName: destinationNodeName, mode: 'inclusive' },
 			});
 
 			const workflow = mock<Workflow>({
@@ -411,7 +411,7 @@ describe('ManualExecutionService', () => {
 
 			expect(mockRunPartialWorkflow2).toHaveBeenCalled();
 			expect(mockRunPartialWorkflow2.mock.calls[0][0]).toBe(workflow);
-			expect(mockRunPartialWorkflow2.mock.calls[0][4]).toBe(destinationNodeName);
+			expect(mockRunPartialWorkflow2.mock.calls[0][4]).toEqual(data.destinationNode);
 		});
 
 		it('should validate nodes exist before execution', async () => {
@@ -493,7 +493,7 @@ describe('ManualExecutionService', () => {
 				executionMode: 'manual',
 				runData: mockRunData,
 				startNodes: [],
-				destinationNode: destinationNodeName,
+				destinationNode: { nodeName: destinationNodeName, mode: 'inclusive' },
 				pinData: {},
 				dirtyNodeNames: [],
 				agentRequest: undefined,
@@ -526,7 +526,7 @@ describe('ManualExecutionService', () => {
 				mockRunData,
 				data.pinData,
 				data.dirtyNodeNames,
-				destinationNodeName,
+				data.destinationNode,
 				data.agentRequest,
 			);
 		});
